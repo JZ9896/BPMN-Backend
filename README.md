@@ -21,6 +21,7 @@ Plataforma empresarial de Gestión de Procesos de Negocio (BPM) y automatizació
 - [Testing](#-testing)
 - [Docker](#-docker)
 - [CI/CD](#-cicd)
+  - [Mirror GitHub ↔ GitLab](#-espejo-github--gitlab-mirror)
 - [Estructura del Proyecto](#-estructura-del-proyecto)
 - [Contribuir](#-contribuir)
 - [Licencia](#-licencia)
@@ -320,6 +321,9 @@ docker exec -it bpmn-backend sh
 - **Deploy** - Ejecuta en push a main
   - 🚀 Deploy automático
 
+- **Mirror to GitLab** - Ejecuta en cada push (ramas y tags)
+  - 🪞 Sincroniza automáticamente el repositorio a GitLab
+
 ### Configurar CI/CD
 
 1. Fork el repositorio
@@ -328,12 +332,53 @@ docker exec -it bpmn-backend sh
    - `DOCKER_PASSWORD`
    - `SERVER_HOST` (opcional)
 
+### 🪞 Espejo GitHub ↔ GitLab (Mirror)
+
+Este repositorio se sincroniza automáticamente con GitLab en cada `git push`.
+El workflow `.github/workflows/mirror-to-gitlab.yml` empuja todos los refs
+(ramas y tags) al repositorio espejo de GitLab.
+
+#### Configuración (una sola vez)
+
+**Paso 1 – Crear el repositorio en GitLab**
+
+1. Ve a [gitlab.com](https://gitlab.com) e inicia sesión.
+2. Crea un nuevo proyecto vacío (sin inicializar con README).
+3. Copia la URL HTTPS del proyecto, por ejemplo:
+   `https://gitlab.com/tu-usuario/bpmn-backend.git`
+
+**Paso 2 – Crear un Personal Access Token en GitLab**
+
+1. En GitLab ve a **Profile → Access Tokens**.
+2. Crea un token con el scope **`write_repository`**.
+3. Copia el token generado.
+
+**Paso 3 – Agregar el secret y la variable en GitHub**
+
+En el repositorio de GitHub ve a **Settings → Secrets and variables → Actions**:
+
+| Tipo | Nombre | Valor |
+|------|--------|-------|
+| **Secret** | `GITLAB_TOKEN` | El Personal Access Token de GitLab |
+| **Variable** | `GITLAB_REPO_URL` | URL HTTPS del repo en GitLab (p. ej. `https://gitlab.com/tu-usuario/bpmn-backend.git`) |
+
+**Paso 4 – Verificar**
+
+Realiza cualquier `git push` hacia GitHub. El workflow **Mirror to GitLab**
+se ejecutará automáticamente y replicará todos los cambios en GitLab.
+
+> **Nota:** También puedes configurar el espejo en sentido inverso (GitLab → GitHub)
+> usando la función nativa de GitLab en **Settings → Repository → Mirroring repositories**.
+
 ## 📁 Estructura del Proyecto
 
 ```
 BPMN-Backend/
 ├── .github/
 │   └── workflows/          # GitHub Actions
+│       ├── ci-cd.yml           # Pipeline de CI/CD
+│       ├── deploy.yml          # Deploy a producción
+│       └── mirror-to-gitlab.yml # Espejo automático a GitLab
 ├── prisma/
 │   ├── migrations/         # Migraciones de BD
 │   ├── schema.prisma       # Schema de Prisma

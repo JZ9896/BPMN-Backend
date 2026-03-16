@@ -1,0 +1,66 @@
+name: Mirror to GitLab
+
+# Mirrors every push (branches and tags) from GitHub to GitLab so both
+# repositories stay in sync automatically.
+#
+# Required secret (add it in GitHub → Settings → Secrets → Actions):
+#   GITLAB_TOKEN  – a GitLab Personal Access Token (or project token) with
+#                   the "write_repository" scope for the target GitLab project.
+#
+# Required variable (add it in GitHub → Settings → Variables → Actions):
+#   GITLAB_REPO_URL – full HTTPS URL of the GitLab repository, e.g.
+#                     https://gitlab.com/your-user/your-repo.git
+
+on:
+  push:
+    branches:
+      - '**'
+    tags:
+      - '**'
+
+jobs:
+  mirror:
+    name: Mirror to GitLab
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository (full history + all refs)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history required for an accurate mirror
+          fetch-tags: true
+
+      - name: Push mirror to GitLab
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          GITLAB_REPO_URL: ${{ vars.GITLAB_REPO_URL }}
+        run: |
+          # Validate required inputs.
+          if [ -z "$GITLAB_REPO_URL" ]; then
+            echo "::error::GITLAB_REPO_URL is not set. Add it as a repository variable under Settings → Secrets and variables → Actions → Variables."
+            exit 1
+          fi
+          if [ -z "$GITLAB_TOKEN" ]; then
+            echo "::error::GITLAB_TOKEN is not set. Add it as a repository secret under Settings → Secrets and variables → Actions → Secrets."
+            exit 1
+          fi
+          if ! echo "$GITLAB_REPO_URL" | grep -qE '^https://'; then
+            echo "::error::GITLAB_REPO_URL must start with https://. Got: $GITLAB_REPO_URL"
+            exit 1
+          fi
+
+          # Use git's credential store so the token never appears in the
+          # process list or in git's own output/logging.
+          git config --global credential.helper store
+          printf 'https://oauth2:%s@%s\n' \
+            "$GITLAB_TOKEN" \
+            "$(echo "$GITLAB_REPO_URL" | sed 's|https://||')" \
+            >> ~/.git-credentials
+          chmod 600 ~/.git-credentials
+
+          git remote add gitlab "$GITLAB_REPO_URL"
+
+          # --mirror pushes all refs (branches + tags + HEAD).
+          git push --mirror gitlab
